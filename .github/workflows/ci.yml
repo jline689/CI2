@@ -1,0 +1,55 @@
+name: CI
+ 
+on:
+  push:
+    branches: [ "dev" ]
+  pull_request:
+    branches: [ "dev" ]
+ 
+jobs:
+  ci-base:
+    runs-on: ubuntu-latest
+ 
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+ 
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+ 
+      - name: Installer les dépendances
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; else echo "Aucun requirements.txt"; fi
+ 
+      - name: Lancer la vérification
+        run: |
+          echo "Exécution d'une vérification simple"
+          python - <<'PY'
+          print("✅ Vérification OK")
+          PY
+ 
+      # ✅ Notification Discord si succès
+      - name: Notifier Discord (succès)
+        if: ${{ success() }}
+        continue-on-error: true
+        run: |
+          msg="✅ SUCCESS • workflow: $GITHUB_WORKFLOW • branch: $GITHUB_REF_NAME • by: $GITHUB_ACTOR • run: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          curl -H "Content-Type: application/json" \
+               -d "{\"content\":\"$msg\"}" \
+               "${{ secrets.DISCORD_WEBHOOK_URL }}"
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+ 
+      - name: Notifier Discord (échec)
+        if: ${{ failure() }}
+        continue-on-error: true
+        run: |
+          msg="❌ FAILURE • workflow: $GITHUB_WORKFLOW • branch: $GITHUB_REF_NAME • by: $GITHUB_ACTOR • run: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          curl -H "Content-Type: application/json" \
+               -d "{\"content\":\"$msg\"}" \
+               "${{ secrets.DISCORD_WEBHOOK_URL }}"
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
